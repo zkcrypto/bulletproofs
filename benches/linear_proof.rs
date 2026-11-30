@@ -2,7 +2,7 @@
 
 #[macro_use]
 extern crate criterion;
-use criterion::Criterion;
+use criterion::{BenchmarkId, Criterion};
 
 extern crate bulletproofs;
 extern crate curve25519_dalek;
@@ -22,10 +22,10 @@ use merlin::Transcript;
 static TEST_SIZES: [usize; 5] = [64, 128, 256, 512, 1024];
 
 fn create_linear_proof_helper(c: &mut Criterion) {
-    c.bench_function_over_inputs(
-        "linear proof creation",
-        move |bench, n| {
-            let mut rng = rand::thread_rng();
+    let mut group = c.benchmark_group("linear proof creation");
+    for n in TEST_SIZES {
+        group.bench_with_input(BenchmarkId::from_parameter(n), &n, |bench, n| {
+            let mut rng = rand::rng();
 
             let bp_gens = BulletproofGens::new(*n, 1);
             // Calls `.G()` on generators, which should be a pub(crate) function only.
@@ -67,9 +67,9 @@ fn create_linear_proof_helper(c: &mut Criterion) {
                 )
                 .unwrap();
             })
-        },
-        TEST_SIZES,
-    );
+        });
+    }
+    group.finish();
 }
 
 /// Copied from src/inner_product_proof.rs
@@ -99,11 +99,11 @@ criterion_group! {
 }
 
 fn linear_verify(c: &mut Criterion) {
-    c.bench_function_over_inputs(
-        "linear proof verification",
-        move |bench, n| {
+    let mut group = c.benchmark_group("linear proof verification");
+    for n in TEST_SIZES {
+        group.bench_with_input(BenchmarkId::from_parameter(n), &n, |bench, n| {
             let bp_gens = BulletproofGens::new(*n, 1);
-            let mut rng = rand::thread_rng();
+            let mut rng = rand::rng();
 
             // Calls `.G()` on generators, which should be a pub(crate) function only.
             // For now, make that function public so it can be accessed from benches.
@@ -155,9 +155,9 @@ fn linear_verify(c: &mut Criterion) {
                     .verify(&mut verifier_transcript, &C, &G, &F, &B, b.clone())
                     .unwrap();
             });
-        },
-        TEST_SIZES,
-    );
+        });
+    }
+    group.finish();
 }
 
 criterion_group! {

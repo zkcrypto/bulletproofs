@@ -2,7 +2,7 @@
 
 #[macro_use]
 extern crate criterion;
-use criterion::Criterion;
+use criterion::{BenchmarkId, Criterion};
 
 // Code below copied from ../tests/r1cs.rs
 //
@@ -23,8 +23,8 @@ use bulletproofs::{BulletproofGens, PedersenGens};
 use curve25519_dalek::ristretto::CompressedRistretto;
 use curve25519_dalek::scalar::Scalar;
 use merlin::Transcript;
+use rand::RngExt;
 use rand::seq::SliceRandom;
-use rand::Rng;
 
 // Shuffle gadget (documented in markdown file)
 
@@ -102,7 +102,7 @@ impl ShuffleProof {
 
         // Construct blinding factors using an RNG.
         // Note: a non-example implementation would want to operate on existing commitments.
-        let mut blinding_rng = rand::thread_rng();
+        let mut blinding_rng = rand::rng();
 
         let (input_commitments, input_vars): (Vec<_>, Vec<_>) = input
             .into_iter()
@@ -168,17 +168,20 @@ fn bench_kshuffle_prove(c: &mut Criterion) {
     let pc_gens = PedersenGens::default();
     let bp_gens = BulletproofGens::new(2 * MAX_SHUFFLE_SIZE, 1);
 
-    c.bench_function_over_inputs(
-        "k-shuffle proof creation",
-        move |b, k| {
+    let mut group = c.benchmark_group("k-shuffle proof creation");
+    for k in (1..=LG_MAX_SHUFFLE_SIZE)
+        .map(|i| 1 << i)
+        .collect::<Vec<_>>()
+    {
+        group.bench_with_input(BenchmarkId::from_parameter(k), &k, |b, k| {
             // Generate inputs and outputs to kshuffle
-            let mut rng = rand::thread_rng();
-            let (min, max) = (0u64, std::u64::MAX);
+            let mut rng = rand::rng();
+            let (min, max) = (0u64, u64::MAX);
             let input: Vec<Scalar> = (0..*k)
-                .map(|_| Scalar::from(rng.gen_range(min..max)))
+                .map(|_| Scalar::from(rng.random_range(min..max)))
                 .collect();
             let mut output = input.clone();
-            output.shuffle(&mut rand::thread_rng());
+            output.shuffle(&mut rand::rng());
 
             // Make kshuffle proof
             b.iter(|| {
@@ -186,11 +189,9 @@ fn bench_kshuffle_prove(c: &mut Criterion) {
                 ShuffleProof::prove(&pc_gens, &bp_gens, &mut prover_transcript, &input, &output)
                     .unwrap();
             })
-        },
-        (1..=LG_MAX_SHUFFLE_SIZE)
-            .map(|i| 1 << i)
-            .collect::<Vec<_>>(),
-    );
+        });
+    }
+    group.finish();
 }
 
 criterion_group! {
@@ -207,20 +208,23 @@ fn bench_kshuffle_verify(c: &mut Criterion) {
     let pc_gens = PedersenGens::default();
     let bp_gens = BulletproofGens::new(2 * MAX_SHUFFLE_SIZE, 1);
 
-    c.bench_function_over_inputs(
-        "k-shuffle proof verification",
-        move |b, k| {
+    let mut group = c.benchmark_group("k-shuffle proof verification");
+    for k in (1..=LG_MAX_SHUFFLE_SIZE)
+        .map(|i| 1 << i)
+        .collect::<Vec<_>>()
+    {
+        group.bench_with_input(BenchmarkId::from_parameter(k), &k, |b, k| {
             // Generate the proof in its own scope to prevent reuse of
             // prover variables by the verifier
             let (proof, input_commitments, output_commitments) = {
                 // Generate inputs and outputs to kshuffle
-                let mut rng = rand::thread_rng();
-                let (min, max) = (0u64, std::u64::MAX);
+                let mut rng = rand::rng();
+                let (min, max) = (0u64, u64::MAX);
                 let input: Vec<Scalar> = (0..*k)
-                    .map(|_| Scalar::from(rng.gen_range(min..max)))
+                    .map(|_| Scalar::from(rng.random_range(min..max)))
                     .collect();
                 let mut output = input.clone();
-                output.shuffle(&mut rand::thread_rng());
+                output.shuffle(&mut rand::rng());
 
                 let mut prover_transcript = Transcript::new(b"ShuffleBenchmark");
 
@@ -241,11 +245,9 @@ fn bench_kshuffle_verify(c: &mut Criterion) {
                     )
                     .unwrap();
             })
-        },
-        (1..=LG_MAX_SHUFFLE_SIZE)
-            .map(|i| 1 << i)
-            .collect::<Vec<_>>(),
-    );
+        });
+    }
+    group.finish();
 }
 
 criterion_group! {

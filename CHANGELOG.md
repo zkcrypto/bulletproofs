@@ -2,6 +2,28 @@
 
 Entries are listed in reverse chronological order.
 
+## 6.0.0
+
+* Update to `curve25519-dalek` `5.1`, which carries the fix for
+  [RUSTSEC-2026-0620](https://rustsec.org/advisories/RUSTSEC-2026-0620.html)
+  (scalar multiplication in the AVX-512 backend); no `4.x` release has it.
+  With it: `group` `0.14`, `sha3` and `digest` `0.11`, `rand_core` `0.10`
+  and `rand` `0.10`. A major version bump is required because the public API
+  takes `curve25519-dalek` `5` types and `rand_core` `0.10` RNGs
+  (`T: CryptoRng`).
+* `merlin` stays at `3`, whose transcript RNG speaks `rand_core` `0.6`: the
+  R1CS prover and verifier bridge the two internally (`src/rng.rs`).
+* Replace `clear_on_drop` (unmaintained, RUSTSEC-2026-0283) with `zeroize`.
+  The R1CS prover's secret vectors are now erased on drop; `.clear()` on them
+  resolved to `Vec::clear`, which does not overwrite the memory.
+* `thiserror` `2`, so errors carry their messages in `no_std` builds too.
+* The `docs` feature builds on stable (`doc = include_str!` in place of the
+  removed `doc(include)`), and the documentation's intra-doc links resolve.
+* Edition 2024 (MSRV 1.85); `criterion` `0.8` for the benchmarks; `postcard`
+  in place of `bincode` (unmaintained) in the serde round-trip tests.
+* Proofs, generators and transcripts are unchanged: `tests/compat.rs` checks
+  proofs made by `5.0.0` on `curve25519-dalek` `4` byte for byte.
+
 ## 5.0.1
 
 * Support for `serde_json`. Any library trying to deserialize RangeProof from json would run into an error, which is now fixed.

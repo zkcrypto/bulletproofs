@@ -9,7 +9,7 @@ use curve25519_dalek::ristretto::{CompressedRistretto, RistrettoPoint};
 use curve25519_dalek::scalar::Scalar;
 use curve25519_dalek::traits::VartimeMultiscalarMul;
 use merlin::Transcript;
-use rand_core::{CryptoRng, RngCore};
+use rand_core::CryptoRng;
 
 use crate::errors::ProofError;
 use crate::inner_product_proof::inner_product;
@@ -37,7 +37,7 @@ impl LinearProof {
     ///
     /// The lengths of the vectors must all be the same, and must all be either 0 or a power of 2.
     /// The proof is created with respect to the bases \\(G\\).
-    pub fn create<T: RngCore + CryptoRng>(
+    pub fn create<T: CryptoRng>(
         transcript: &mut Transcript,
         rng: &mut T,
         // Commitment to witness
@@ -159,6 +159,10 @@ impl LinearProof {
         })
     }
 
+    /// Verify that \\(\langle \mathbf{a}, \mathbf{b} \rangle = c\\), where the
+    /// commitment `C` (under the bases `G`, `F` and `B`) is to the secret
+    /// \\(\mathbf{a}\\) and to \\(c\\), and `b_vec` is the public \\(\mathbf{b}\\).
+    /// The transcript must be in the state the prover's was in.
     pub fn verify(
         &self,
         transcript: &mut Transcript,
@@ -282,7 +286,7 @@ impl LinearProof {
 
         // 3. Compute the challenge inverses: 1/x_k, ..., 1/x_1
         let mut challenges_inv = challenges.clone();
-        Scalar::batch_invert(&mut challenges_inv);
+        Scalar::invert_batch_alloc(&mut challenges_inv);
 
         Ok((challenges, challenges_inv, b[0]))
     }
@@ -290,7 +294,7 @@ impl LinearProof {
     /// Compute the subset-products of \\(x_j\\) inductively:
     /// for i = 1..n, \\(s_i = product_(j=1^{log_2(n)}) x_j ^ b(i,j)\\)
     /// where \\(b(i,j)\\) = 1 if the jth bit of (i-1) is 1, and 0 otherwise.
-    /// In GHL'21 this is referred to as the subset-product \\(x<i>\\).
+    /// In GHL'21 this is referred to as the subset-product \\(x\\langle i \\rangle\\).
     ///
     /// Note that this is different from the Bulletproofs \\(s_i\\) generation,
     /// where \\(b(i, j)\\) = 1 if the jth bit of (i-1) is 1, and -1 otherwise.
@@ -409,7 +413,7 @@ mod tests {
     use super::*;
 
     fn test_helper(n: usize) {
-        let mut rng = rand::thread_rng();
+        let mut rng = rand::rng();
 
         use crate::generators::{BulletproofGens, PedersenGens};
         let bp_gens = BulletproofGens::new(n, 1);
@@ -449,9 +453,11 @@ mod tests {
         .unwrap();
 
         let mut verifier_transcript = Transcript::new(b"linearprooftest");
-        assert!(proof
-            .verify(&mut verifier_transcript, &C, &G, &F, &B, b.clone())
-            .is_ok());
+        assert!(
+            proof
+                .verify(&mut verifier_transcript, &C, &G, &F, &B, b.clone())
+                .is_ok()
+        );
 
         // Test serialization and deserialization
         let serialized_proof = proof.to_bytes();
@@ -459,9 +465,11 @@ mod tests {
 
         let deserialized_proof = LinearProof::from_bytes(&serialized_proof).unwrap();
         let mut serde_verifier_transcript = Transcript::new(b"linearprooftest");
-        assert!(deserialized_proof
-            .verify(&mut serde_verifier_transcript, &C, &G, &F, &B, b)
-            .is_ok());
+        assert!(
+            deserialized_proof
+                .verify(&mut serde_verifier_transcript, &C, &G, &F, &B, b)
+                .is_ok()
+        );
     }
 
     #[test]

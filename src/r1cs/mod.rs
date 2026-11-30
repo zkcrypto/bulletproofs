@@ -1,7 +1,7 @@
-#![cfg_attr(feature = "docs", doc(include = "../../docs/r1cs-docs-example.md"))]
+#![cfg_attr(feature = "docs", doc = include_str!("../../docs/r1cs-docs-example.md"))]
 
-#[cfg_attr(feature = "docs", doc(include = "../../docs/cs-proof.md"))]
-mod notes {}
+#[cfg_attr(feature = "docs", doc = include_str!("../../docs/cs-proof.md"))]
+pub(crate) mod notes {}
 
 mod constraint_system;
 mod linear_combination;

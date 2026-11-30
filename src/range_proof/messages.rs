@@ -43,7 +43,7 @@ pub struct PolyChallenge {
 }
 
 /// A party's proof share, ready for aggregation into the final
-/// [`RangeProof`](::RangeProof).
+/// [`RangeProof`](crate::RangeProof).
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct ProofShare {
     pub(super) t_x: Scalar,

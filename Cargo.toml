@@ -4,7 +4,7 @@ name = "bulletproofs"
 # - update version field
 # - update html_root_url
 # - update CHANGELOG
-version = "5.0.1"
+version = "6.0.0"
 authors = ["Cathie Yun <cathieyun@gmail.com>",
            "Henry de Valence <hdevalence@hdevalence.ca>",
            "Oleg Andreev <oleganza@gmail.com>"]
@@ -14,41 +14,46 @@ repository = "https://github.com/zkcrypto/bulletproofs"
 categories = ["cryptography"]
 keywords = ["cryptography", "crypto", "ristretto", "zero-knowledge", "bulletproofs"]
 description = "A pure-Rust implementation of Bulletproofs using Ristretto"
-edition = "2018"
+edition = "2024"
+rust-version = "1.85"
 
 [dependencies]
-curve25519-dalek = { version = "4.1.1", features = ["digest", "group", "rand_core", "serde"] }
-group = { version = "0.13", default-features = false }
-subtle = { version = "2.5", default-features = false }
-sha3 = { version = "0.10", default-features = false }
-digest = { version = "0.10", default-features = false }
-rand_core = { version = "0.6", default-features = false, features = ["alloc"] }
-rand = { version = "0.8", default-features = false, optional = true }
+curve25519-dalek = { version = "5.1", default-features = false, features = ["alloc", "digest", "group", "precomputed-tables", "rand_core", "serde", "zeroize"] }
+group = { version = "0.14", default-features = false }
+subtle = { version = "2.6", default-features = false }
+sha3 = { version = "0.11", default-features = false }
+digest = { version = "0.11", default-features = false }
+rand_core = { version = "0.10", default-features = false }
+# merlin 3's transcript RNG speaks rand_core 0.6; src/rng.rs bridges the two
+rand_core06 = { package = "rand_core", version = "0.6", default-features = false }
+rand = { version = "0.10", default-features = false, optional = true }
 byteorder = { version = "1", default-features = false }
 serde = { version = "1", default-features = false, features = ["alloc"] }
 serde_derive = { version = "1", default-features = false }
-thiserror = { version = "1", optional = true }
+thiserror = { version = "2", default-features = false }
 merlin = { version = "3", default-features = false }
-clear_on_drop = { version = "0.2", default-features = false }
+zeroize = { version = "1", default-features = false, features = ["alloc"] }
 
 [dev-dependencies]
-hex = "0.3"
-criterion = "0.3"
-bincode = "1"
+hex = "0.4"
+criterion = "0.8"
+postcard = { version = "1", default-features = false, features = ["alloc"] }
 serde_json = "1"
-rand_chacha = "0.3"
-curve25519-dalek = { version = "4.1.1", features = ["digest", "group", "legacy_compatibility", "rand_core", "serde"] }
+rand_chacha = "0.10"
+curve25519-dalek = { version = "5.1", features = ["digest", "group", "legacy_compatibility", "rand_core", "serde"] }
 
 [features]
 default = ["std"]
 yoloproofs = []
-std = ["rand", "rand/std", "rand/std_rng", "thiserror"]
-nightly = ["subtle/nightly", "clear_on_drop/nightly"]
-docs = ["nightly"]
-
+std = ["rand", "rand/std", "rand/thread_rng", "thiserror/std"]
+nightly = ["subtle/nightly"]
+docs = []
 
 [[test]]
 name = "range_proof"
+
+[[test]]
+name = "compat"
 
 [[test]]
 name = "r1cs"

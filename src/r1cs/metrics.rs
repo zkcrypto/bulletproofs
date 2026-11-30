@@ -1,6 +1,6 @@
 /// A struct that contains metrics about a constraint system.
 ///
-/// See [`ConstraintSystem::metrics`](::r1cs::ConstraintSystem::metrics).
+/// See [`ConstraintSystem::metrics`](crate::r1cs::ConstraintSystem::metrics).
 #[derive(Debug, Clone)]
 pub struct Metrics {
     /// Number of multiplicative constraints in the constraint system.

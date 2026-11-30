@@ -16,20 +16,20 @@ const ONE_PHASE_COMMITMENTS: u8 = 0;
 const TWO_PHASE_COMMITMENTS: u8 = 1;
 
 /// A proof of some statement specified by a
-/// [`ConstraintSystem`](::r1cs::ConstraintSystem).
+/// [`ConstraintSystem`](crate::r1cs::ConstraintSystem).
 ///
 /// Statements are specified by writing gadget functions which add
-/// constraints to a [`ConstraintSystem`](::r1cs::ConstraintSystem)
+/// constraints to a [`ConstraintSystem`](crate::r1cs::ConstraintSystem)
 /// implementation.  To construct an [`R1CSProof`], a prover constructs
-/// a [`ProverCS`](::r1cs::ProverCS), then passes it to gadget
+/// a [`Prover`](crate::r1cs::Prover), then passes it to gadget
 /// functions to build the constraint system, then consumes the
 /// constraint system using
-/// [`ProverCS::prove`](::r1cs::ProverCS::prove) to produce an
+/// [`Prover::prove`](crate::r1cs::Prover::prove) to produce an
 /// [`R1CSProof`].  To verify an [`R1CSProof`], a verifier constructs a
-/// [`VerifierCS`](::r1cs::VerifierCS), then passes it to the same
+/// [`Verifier`](crate::r1cs::Verifier), then passes it to the same
 /// gadget functions to (re)build the constraint system, then consumes
 /// the constraint system using
-/// [`VerifierCS::verify`](::r1cs::VerifierCS::verify) to verify the
+/// [`Verifier::verify`](crate::r1cs::Verifier::verify) to verify the
 /// proof.
 #[derive(Clone, Debug)]
 #[allow(non_snake_case)]

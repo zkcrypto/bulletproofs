@@ -197,15 +197,15 @@ impl<T: BorrowMut<Transcript>> Verifier<T> {
     /// # Inputs
     ///
     /// The `transcript` parameter is a Merlin proof transcript.  The
-    /// `VerifierCS` holds onto the `&mut Transcript` until it consumes
-    /// itself during [`VerifierCS::verify`], releasing its borrow of the
+    /// `Verifier` holds onto the `&mut Transcript` until it consumes
+    /// itself during [`Verifier::verify`], releasing its borrow of the
     /// transcript.  This ensures that the transcript cannot be
-    /// altered except by the `VerifierCS` before proving is complete.
+    /// altered except by the `Verifier` before proving is complete.
     ///
     /// The `commitments` parameter is a list of Pedersen commitments
     /// to the external variables for the constraint system.  All
     /// external variables must be passed up-front, so that challenges
-    /// produced by [`ConstraintSystem::challenge_scalar`] are bound
+    /// produced by [`RandomizedConstraintSystem::challenge_scalar`] are bound
     /// to the external variables.
     ///
     /// # Returns
@@ -236,7 +236,7 @@ impl<T: BorrowMut<Transcript>> Verifier<T> {
     /// The `commitment` parameter is a Pedersen commitment
     /// to the external variable for the constraint system.  All
     /// external variables must be passed up-front, so that challenges
-    /// produced by [`ConstraintSystem::challenge_scalar`] are bound
+    /// produced by [`RandomizedConstraintSystem::challenge_scalar`] are bound
     /// to the external variables.
     ///
     /// # Returns
@@ -458,12 +458,12 @@ impl<T: BorrowMut<Transcript>> Verifier<T> {
         // Create a `TranscriptRng` from the transcript. The verifier
         // has no witness data to commit, so this just mixes external
         // randomness into the existing transcript.
-        use rand::thread_rng;
-        let mut rng = self
-            .transcript
-            .borrow_mut()
-            .build_rng()
-            .finalize(&mut thread_rng());
+        let mut rng = crate::rng::Transcribed(
+            self.transcript
+                .borrow_mut()
+                .build_rng()
+                .finalize(&mut crate::rng::Legacy(&mut rand::rng())),
+        );
         let r = Scalar::random(&mut rng);
 
         let xx = x * x;

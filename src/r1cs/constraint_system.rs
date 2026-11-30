@@ -7,7 +7,7 @@ use merlin::Transcript;
 /// The interface for a constraint system, abstracting over the prover
 /// and verifier's roles.
 ///
-/// Statements to be proved by an [`R1CSProof`](::r1cs::R1CSProof) are specified by
+/// Statements to be proved by an [`R1CSProof`](crate::r1cs::R1CSProof) are specified by
 /// programmatically constructing constraints.  These constraints need
 /// to be identical between the prover and verifier, since the prover
 /// and verifier need to construct the same statement.

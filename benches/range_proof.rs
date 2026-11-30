@@ -1,10 +1,10 @@
 #![allow(non_snake_case)]
 #[macro_use]
 extern crate criterion;
-use criterion::Criterion;
+use criterion::{BenchmarkId, Criterion};
 
 use rand;
-use rand::Rng;
+use rand::RngExt;
 
 use curve25519_dalek::scalar::Scalar;
 
@@ -18,15 +18,15 @@ static AGGREGATION_SIZES: [usize; 6] = [1, 2, 4, 8, 16, 32];
 fn create_aggregated_rangeproof_helper(n: usize, c: &mut Criterion) {
     let label = format!("Aggregated {}-bit rangeproof creation", n);
 
-    c.bench_function_over_inputs(
-        &label,
-        move |b, &&m| {
+    let mut group = c.benchmark_group(&label);
+    for &m in AGGREGATION_SIZES.iter() {
+        group.bench_with_input(BenchmarkId::from_parameter(m), &m, |b, &m| {
             let pc_gens = PedersenGens::default();
             let bp_gens = BulletproofGens::new(n, m);
-            let mut rng = rand::thread_rng();
+            let mut rng = rand::rng();
 
             let (min, max) = (0u64, ((1u128 << n) - 1) as u64);
-            let values: Vec<u64> = (0..m).map(|_| rng.gen_range(min..max)).collect();
+            let values: Vec<u64> = (0..m).map(|_| rng.random_range(min..max)).collect();
             let blindings: Vec<Scalar> = (0..m).map(|_| Scalar::random(&mut rng)).collect();
 
             b.iter(|| {
@@ -42,9 +42,9 @@ fn create_aggregated_rangeproof_helper(n: usize, c: &mut Criterion) {
                     n,
                 )
             })
-        },
-        &AGGREGATION_SIZES,
-    );
+        });
+    }
+    group.finish();
 }
 
 fn create_aggregated_rangeproof_n_8(c: &mut Criterion) {
@@ -66,15 +66,15 @@ fn create_aggregated_rangeproof_n_64(c: &mut Criterion) {
 fn verify_aggregated_rangeproof_helper(n: usize, c: &mut Criterion) {
     let label = format!("Aggregated {}-bit rangeproof verification", n);
 
-    c.bench_function_over_inputs(
-        &label,
-        move |b, &&m| {
+    let mut group = c.benchmark_group(&label);
+    for &m in AGGREGATION_SIZES.iter() {
+        group.bench_with_input(BenchmarkId::from_parameter(m), &m, |b, &m| {
             let pc_gens = PedersenGens::default();
             let bp_gens = BulletproofGens::new(n, m);
-            let mut rng = rand::thread_rng();
+            let mut rng = rand::rng();
 
             let (min, max) = (0u64, ((1u128 << n) - 1) as u64);
-            let values: Vec<u64> = (0..m).map(|_| rng.gen_range(min..max)).collect();
+            let values: Vec<u64> = (0..m).map(|_| rng.random_range(min..max)).collect();
             let blindings: Vec<Scalar> = (0..m).map(|_| Scalar::random(&mut rng)).collect();
 
             let mut transcript = Transcript::new(b"AggregateRangeProofBenchmark");
@@ -94,9 +94,9 @@ fn verify_aggregated_rangeproof_helper(n: usize, c: &mut Criterion) {
 
                 proof.verify_multiple(&bp_gens, &pc_gens, &mut transcript, &value_commitments, n)
             });
-        },
-        &AGGREGATION_SIZES,
-    );
+        });
+    }
+    group.finish();
 }
 
 fn verify_aggregated_rangeproof_n_8(c: &mut Criterion) {

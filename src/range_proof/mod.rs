@@ -1,12 +1,10 @@
 #![allow(non_snake_case)]
-#![cfg_attr(feature = "docs", doc(include = "../../docs/range-proof-protocol.md"))]
+#![cfg_attr(feature = "docs", doc = include_str!("../../docs/range-proof-protocol.md"))]
 
 extern crate alloc;
 #[cfg(feature = "std")]
 extern crate rand;
 
-#[cfg(feature = "std")]
-use self::rand::thread_rng;
 use alloc::vec::Vec;
 
 use core::iter;
@@ -21,8 +19,8 @@ use crate::inner_product_proof::InnerProductProof;
 use crate::transcript::TranscriptProtocol;
 use crate::util;
 
-use rand_core::{CryptoRng, RngCore};
-use serde::de::{Error, SeqAccess, Visitor};
+use rand_core::CryptoRng;
+use serde::de::{SeqAccess, Visitor};
 use serde::{self, Deserialize, Deserializer, Serialize, Serializer};
 
 // Modules for MPC protocol
@@ -51,7 +49,7 @@ pub mod party;
 /// # Note
 ///
 /// For proving, these functions run the multiparty aggregation
-/// protocol locally.  That API is exposed in the [`aggregation`](::range_proof_mpc)
+/// protocol locally.  That API is exposed in the [`aggregation`](crate::range_proof_mpc)
 /// module and can be used to perform online aggregation between
 /// parties without revealing secret values to each other.
 #[derive(Clone, Debug)]
@@ -81,9 +79,6 @@ impl RangeProof {
     ///
     /// # Example
     /// ```
-    /// extern crate rand;
-    /// use rand::thread_rng;
-    ///
     /// extern crate curve25519_dalek;
     /// use curve25519_dalek::scalar::Scalar;
     ///
@@ -106,7 +101,7 @@ impl RangeProof {
     /// let secret_value = 1037578891u64;
     ///
     /// // The API takes a blinding factor for the commitment.
-    /// let blinding = Scalar::random(&mut thread_rng());
+    /// let blinding = Scalar::random(&mut rand::rng());
     ///
     /// // The proof can be chained to an existing transcript.
     /// // Here we create a transcript with a doctest domain separator.
@@ -131,7 +126,7 @@ impl RangeProof {
     /// );
     /// # }
     /// ```
-    pub fn prove_single_with_rng<T: RngCore + CryptoRng>(
+    pub fn prove_single_with_rng<T: CryptoRng>(
         bp_gens: &BulletproofGens,
         pc_gens: &PedersenGens,
         transcript: &mut Transcript,
@@ -172,7 +167,7 @@ impl RangeProof {
             v,
             v_blinding,
             n,
-            &mut thread_rng(),
+            &mut rand::rng(),
         )
     }
 
@@ -180,9 +175,6 @@ impl RangeProof {
     ///
     /// # Example
     /// ```
-    /// extern crate rand;
-    /// use rand::thread_rng;
-    ///
     /// extern crate curve25519_dalek;
     /// use curve25519_dalek::scalar::Scalar;
     ///
@@ -205,7 +197,7 @@ impl RangeProof {
     /// let secrets = [4242344947u64, 3718732727u64, 2255562556u64, 2526146994u64];
     ///
     /// // The API takes blinding factors for the commitments.
-    /// let blindings: Vec<_> = (0..4).map(|_| Scalar::random(&mut thread_rng())).collect();
+    /// let blindings: Vec<_> = (0..4).map(|_| Scalar::random(&mut rand::rng())).collect();
     ///
     /// // The proof can be chained to an existing transcript.
     /// // Here we create a transcript with a doctest domain separator.
@@ -230,7 +222,7 @@ impl RangeProof {
     /// );
     /// # }
     /// ```
-    pub fn prove_multiple_with_rng<T: RngCore + CryptoRng>(
+    pub fn prove_multiple_with_rng<T: CryptoRng>(
         bp_gens: &BulletproofGens,
         pc_gens: &PedersenGens,
         transcript: &mut Transcript,
@@ -305,14 +297,14 @@ impl RangeProof {
             values,
             blindings,
             n,
-            &mut thread_rng(),
+            &mut rand::rng(),
         )
     }
 
     /// Verifies a rangeproof for a given value commitment \\(V\\).
     ///
     /// This is a convenience wrapper around `verify_multiple` for the `m=1` case.
-    pub fn verify_single_with_rng<T: RngCore + CryptoRng>(
+    pub fn verify_single_with_rng<T: CryptoRng>(
         &self,
         bp_gens: &BulletproofGens,
         pc_gens: &PedersenGens,
@@ -337,11 +329,11 @@ impl RangeProof {
         V: &CompressedRistretto,
         n: usize,
     ) -> Result<(), ProofError> {
-        self.verify_single_with_rng(bp_gens, pc_gens, transcript, V, n, &mut thread_rng())
+        self.verify_single_with_rng(bp_gens, pc_gens, transcript, V, n, &mut rand::rng())
     }
 
     /// Verifies an aggregated rangeproof for the given value commitments.
-    pub fn verify_multiple_with_rng<T: RngCore + CryptoRng>(
+    pub fn verify_multiple_with_rng<T: CryptoRng>(
         &self,
         bp_gens: &BulletproofGens,
         pc_gens: &PedersenGens,
@@ -470,7 +462,7 @@ impl RangeProof {
             transcript,
             value_commitments,
             n,
-            &mut thread_rng(),
+            &mut rand::rng(),
         )
     }
 
@@ -570,28 +562,14 @@ impl<'de> Deserialize<'de> for RangeProof {
                 while let Some(elem) = seq.next_element()? {
                     vec.push(elem);
                 }
-                // Using Error::custom requires T: Display, which our error
-                // type only implements when it implements std::error::Error.
-                #[cfg(feature = "std")]
-                return RangeProof::from_bytes(&*vec).map_err(serde::de::Error::custom);
-                // In no-std contexts, drop the error message.
-                #[cfg(not(feature = "std"))]
-                return RangeProof::from_bytes(&*vec)
-                    .map_err(|_| serde::de::Error::custom("deserialization error"));
+                RangeProof::from_bytes(&*vec).map_err(serde::de::Error::custom)
             }
 
             fn visit_bytes<E>(self, v: &[u8]) -> Result<RangeProof, E>
             where
                 E: serde::de::Error,
             {
-                // Using Error::custom requires T: Display, which our error
-                // type only implements when it implements std::error::Error.
-                #[cfg(feature = "std")]
-                return RangeProof::from_bytes(v).map_err(serde::de::Error::custom);
-                // In no-std contexts, drop the error message.
-                #[cfg(not(feature = "std"))]
-                return RangeProof::from_bytes(v)
-                    .map_err(|_| serde::de::Error::custom("deserialization error"));
+                RangeProof::from_bytes(v).map_err(serde::de::Error::custom)
             }
         }
 
@@ -619,7 +597,7 @@ mod tests {
 
     #[test]
     fn test_delta() {
-        let mut rng = rand::thread_rng();
+        let mut rng = rand::rng();
         let y = Scalar::random(&mut rng);
         let z = Scalar::random(&mut rng);
 
@@ -661,9 +639,6 @@ mod tests {
         // Split the test into two scopes, so that it's explicit what
         // data is shared between the prover and the verifier.
 
-        // Use bincode for serialization
-        //use bincode; // already present in lib.rs
-
         // Both prover and verifier have access to the generators and the proof
         let max_bitsize = 64;
         let max_parties = 8;
@@ -672,12 +647,12 @@ mod tests {
 
         // Prover's scope
         let (serialized_proof, value_commitments) = {
-            use self::rand::Rng;
-            let mut rng = rand::thread_rng();
+            use self::rand::RngExt;
+            let mut rng = rand::rng();
 
             // 0. Create witness data
             let (min, max) = (0u64, ((1u128 << n) - 1) as u64);
-            let values: Vec<u64> = (0..m).map(|_| rng.gen_range(min..max)).collect();
+            let values: Vec<u64> = (0..m).map(|_| rng.random_range(min..max)).collect();
             let blindings: Vec<Scalar> = (0..m).map(|_| Scalar::random(&mut rng)).collect();
 
             // 1. Create the proof
@@ -704,9 +679,11 @@ mod tests {
             // 4. Verify with the same customization label as above
             let mut transcript = Transcript::new(b"AggregatedRangeProofTest");
 
-            assert!(proof
-                .verify_multiple(&bp_gens, &pc_gens, &mut transcript, &value_commitments, n)
-                .is_ok());
+            assert!(
+                proof
+                    .verify_multiple(&bp_gens, &pc_gens, &mut transcript, &value_commitments, n)
+                    .is_ok()
+            );
         }
     }
 
@@ -719,11 +696,11 @@ mod tests {
     }
 
     fn serialize_bin(proof: &RangeProof) -> Vec<u8> {
-        bincode::serialize(&proof).unwrap()
+        postcard::to_allocvec(proof).unwrap()
     }
 
     fn deserialize_bin(serialized_bytes: &Vec<u8>) -> RangeProof {
-        bincode::deserialize(&serialized_bytes).unwrap()
+        postcard::from_bytes(serialized_bytes).unwrap()
     }
 
     #[test]
@@ -788,25 +765,25 @@ mod tests {
         let pc_gens = PedersenGens::default();
         let bp_gens = BulletproofGens::new(n, m);
 
-        use self::rand::Rng;
-        let mut rng = rand::thread_rng();
+        use self::rand::RngExt;
+        let mut rng = rand::rng();
         let mut transcript = Transcript::new(b"AggregatedRangeProofTest");
 
         // Parties 0, 2 are honest and use a 32-bit value
-        let v0 = rng.gen::<u32>() as u64;
+        let v0 = rng.random::<u32>() as u64;
         let v0_blinding = Scalar::random(&mut rng);
         let party0 = Party::new(&bp_gens, &pc_gens, v0, v0_blinding, n).unwrap();
 
-        let v2 = rng.gen::<u32>() as u64;
+        let v2 = rng.random::<u32>() as u64;
         let v2_blinding = Scalar::random(&mut rng);
         let party2 = Party::new(&bp_gens, &pc_gens, v2, v2_blinding, n).unwrap();
 
         // Parties 1, 3 are dishonest and use a 64-bit value
-        let v1 = rng.gen::<u64>();
+        let v1 = rng.random::<u64>();
         let v1_blinding = Scalar::random(&mut rng);
         let party1 = Party::new(&bp_gens, &pc_gens, v1, v1_blinding, n).unwrap();
 
-        let v3 = rng.gen::<u64>();
+        let v3 = rng.random::<u64>();
         let v3_blinding = Scalar::random(&mut rng);
         let party3 = Party::new(&bp_gens, &pc_gens, v3, v3_blinding, n).unwrap();
 
@@ -861,11 +838,11 @@ mod tests {
         let pc_gens = PedersenGens::default();
         let bp_gens = BulletproofGens::new(n, m);
 
-        use self::rand::Rng;
-        let mut rng = rand::thread_rng();
+        use self::rand::RngExt;
+        let mut rng = rand::rng();
         let mut transcript = Transcript::new(b"AggregatedRangeProofTest");
 
-        let v0 = rng.gen::<u32>() as u64;
+        let v0 = rng.random::<u32>() as u64;
         let v0_blinding = Scalar::random(&mut rng);
         let party0 = Party::new(&bp_gens, &pc_gens, v0, v0_blinding, n).unwrap();
 

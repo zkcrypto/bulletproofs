@@ -1,5 +1,5 @@
 #![allow(non_snake_case)]
-#![cfg_attr(feature = "docs", doc(include = "../docs/inner-product-protocol.md"))]
+#![cfg_attr(feature = "docs", doc = include_str!("../docs/inner-product-protocol.md"))]
 
 extern crate alloc;
 
@@ -185,8 +185,8 @@ impl InnerProductProof {
         }
 
         InnerProductProof {
-            L_vec: L_vec,
-            R_vec: R_vec,
+            L_vec,
+            R_vec,
             a: a[0],
             b: b[0],
         }
@@ -224,7 +224,7 @@ impl InnerProductProof {
         // 2. Compute 1/(u_k...u_1) and 1/u_k, ..., 1/u_1
 
         let mut challenges_inv = challenges.clone();
-        let allinv = Scalar::batch_invert(&mut challenges_inv);
+        let allinv = Scalar::invert_batch_alloc(&mut challenges_inv);
 
         // 3. Compute u_i^2 and (1/u_i)^2
 
@@ -338,6 +338,7 @@ impl InnerProductProof {
     /// The layout of the inner product proof is:
     /// * \\(n\\) pairs of compressed Ristretto points \\(L_0, R_0 \dots, L_{n-1}, R_{n-1}\\),
     /// * two scalars \\(a, b\\).
+    #[cfg(test)]
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut buf = Vec::with_capacity(self.serialized_size());
         for (l, r) in self.L_vec.iter().zip(self.R_vec.iter()) {
@@ -431,7 +432,7 @@ mod tests {
     use sha3::Sha3_512;
 
     fn test_helper_create(n: usize) {
-        let mut rng = rand::thread_rng();
+        let mut rng = rand::rng();
 
         use crate::generators::BulletproofGens;
         let bp_gens = BulletproofGens::new(n, 1);
@@ -479,33 +480,37 @@ mod tests {
         );
 
         let mut verifier = Transcript::new(b"innerproducttest");
-        assert!(proof
-            .verify(
-                n,
-                &mut verifier,
-                iter::repeat(Scalar::ONE).take(n),
-                util::exp_iter(y_inv).take(n),
-                &P,
-                &Q,
-                &G,
-                &H
-            )
-            .is_ok());
+        assert!(
+            proof
+                .verify(
+                    n,
+                    &mut verifier,
+                    iter::repeat(Scalar::ONE).take(n),
+                    util::exp_iter(y_inv).take(n),
+                    &P,
+                    &Q,
+                    &G,
+                    &H
+                )
+                .is_ok()
+        );
 
         let proof = InnerProductProof::from_bytes(proof.to_bytes().as_slice()).unwrap();
         let mut verifier = Transcript::new(b"innerproducttest");
-        assert!(proof
-            .verify(
-                n,
-                &mut verifier,
-                iter::repeat(Scalar::ONE).take(n),
-                util::exp_iter(y_inv).take(n),
-                &P,
-                &Q,
-                &G,
-                &H
-            )
-            .is_ok());
+        assert!(
+            proof
+                .verify(
+                    n,
+                    &mut verifier,
+                    iter::repeat(Scalar::ONE).take(n),
+                    util::exp_iter(y_inv).take(n),
+                    &P,
+                    &Q,
+                    &G,
+                    &H
+                )
+                .is_ok()
+        );
     }
 
     #[test]
